@@ -462,6 +462,21 @@ def test_from_ndarray_returns_subclass():
     assert isinstance(scenarios[0], MyScenario)
 
 
+def test_from_ndarray_1d_and_invalid_dimensions():
+    """from_ndarray accepts 1D arrays for one parameter and rejects invalid ndim."""
+    values = np.linspace(0.1, 0.9, 5)
+    scenarios = Scenario.from_ndarray(values, ["density"], rng=42)
+
+    assert len(scenarios) == 5
+    assert [s.density for s in scenarios] == pytest.approx(values)
+
+    with pytest.raises(ValueError):
+        Scenario.from_ndarray(values, ["a", "b"], rng=42)
+
+    with pytest.raises(ValueError):
+        Scenario.from_ndarray(np.zeros((2, 2, 2)), ["a", "b"], rng=42)
+
+
 @pytest.mark.parametrize(
     "batch_sizes", [(2, 2), (1, 0, 3), (0, 4), (4,), (np.int64(2), np.int64(2))]
 )
