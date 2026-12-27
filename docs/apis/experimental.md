@@ -78,7 +78,7 @@ class MyModel(Model):
     def __init__(self, scenario):
         super().__init__(scenario=scenario)
         folder = f"results/{scenario.scenario_id}_{scenario.replication_id}"
-        self.data_recorder = ParquetRecorder(self, output_dir=folder)
+        self.recorder = ParquetRecorder(self, output_dir=folder)
         ...  # make the states and record them
 ```
 
@@ -175,12 +175,12 @@ from mesa.experimental.mesa_signals import ModelSignals
 class MyModel(Model):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.data_recorder = Recorder(self)
+        self.recorder = Recorder(self)
         ...  # make the states and record them
         self.observe("model", ModelSignals.RUN_ENDED, self.record_end)
 
     def record_end(self, signal):
-        self.data_recorder.record_now()
+        self.recorder.record_now()
 ```
 
 Don't call `record_now()` just before `stop()` instead. If an agent stops the model during a step, the rest of that step still runs, and what the other agents do is then not in the recording. `RUN_ENDED` is sent after that step.

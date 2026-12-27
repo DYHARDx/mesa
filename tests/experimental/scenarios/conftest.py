@@ -62,7 +62,7 @@ class _DummyRecorder:
 class _DummyModel(Model):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.data_recorder = _DummyRecorder()
+        self.recorder = _DummyRecorder()
 
 
 class _InstantiationFailModel(Model):
@@ -73,7 +73,7 @@ class _InstantiationFailModel(Model):
 class _RunFailModel(Model):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.data_recorder = _DummyRecorder()
+        self.recorder = _DummyRecorder()
 
     def run_until(self, until):
         raise RuntimeError("run failed")
@@ -88,7 +88,7 @@ class _FailingRecorder:
 class _ExtractionFailModel(Model):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.data_recorder = _FailingRecorder()
+        self.recorder = _FailingRecorder()
 
 
 class _FailingWriter:
@@ -99,7 +99,7 @@ class _FailingWriter:
 class _WorkerKillModel(Model):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.data_recorder = _DummyRecorder()
+        self.recorder = _DummyRecorder()
 
     def run_until(self, until):
         import os  # noqa: PLC0415
@@ -112,7 +112,7 @@ class _ConditionalKillModel(Model):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.data_recorder = _DummyRecorder()
+        self.recorder = _DummyRecorder()
 
     def run_until(self, until):
         if getattr(self.scenario, "should_kill", False):
@@ -157,7 +157,7 @@ class _VariableRowsModel(Model):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.data_recorder = _VariableRowsRecorder(getattr(self.scenario, "n_rows", 1))
+        self.recorder = _VariableRowsRecorder(getattr(self.scenario, "n_rows", 1))
 
 
 @pytest.fixture

@@ -50,12 +50,12 @@ def test_run_configuration(mocker):
     class DummyModel(Model):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
-            self.data_recorder = dummy_recorder()
+            self.recorder = dummy_recorder()
 
             # setting up the mock
             dataset = mocker.Mock(spec=Dataset)
             dataset.to_pandas.return_value = pd.DataFrame(columns=["a", "b"])
-            self.data_recorder.datasets = {"a": dataset, "b": dataset}
+            self.recorder.datasets = {"a": dataset, "b": dataset}
 
     until = 10
     configuration = RunConfiguration(DummyModel, until=until)
@@ -167,7 +167,7 @@ def test_safe_call_until_before_the_model_starts(until):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
             self.run_for(100)
-            self.data_recorder = Recorder(self)
+            self.recorder = Recorder(self)
 
     config = RunConfiguration(WarmUpModel, until=until)
     ref, failure = _safe_call(config, Scenario(), InMemoryWriter())
@@ -854,3 +854,29 @@ def test_in_memory_store_with_regular_executor_does_not_warn(
     with ThreadPoolExecutor(max_workers=1) as executor, warnings.catch_warnings():
         warnings.simplefilter("error")
         run_scenarios(scenario_list, basic_config, executor=executor, progress=False)
+
+
+def test_run_configuration_default_recorder_attr_name():
+    """RunConfiguration defaults to `recorder` to match Recorder examples."""
+
+    class ExampleStyleModel(Model):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.value = 1
+            self.recorder = Recorder(self)
+            state = self.states.track_model("metrics", "value")
+            self.recorder.record(state, interval=1)
+
+        def step(self):
+            self.value += 1
+
+    config = RunConfiguration(ExampleStyleModel, until=3)
+    assert config.data_recorder_attr_name == "recorder"
+
+    scenario = Scenario()
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        store = run_scenarios([scenario], config, executor=executor, progress=False)
+
+    assert len(store.succeeded()) == 1
+    output = store.retrieve_output(RunId(scenario.scenario_id, scenario.replication_id))
+    assert list(output["metrics"]["value"]) == [1, 2, 3, 4]

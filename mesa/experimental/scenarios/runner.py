@@ -58,7 +58,7 @@ class RunConfiguration:
         model_args: list[Any] | None = None,
         model_kwargs: dict[str, Any] | None = None,
         outcomes: str | list[str] | None = None,
-        data_recorder_attr_name="data_recorder",
+        data_recorder_attr_name="recorder",
     ):
         """Initialize a RunConfiguration object.
 
