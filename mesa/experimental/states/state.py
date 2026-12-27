@@ -235,16 +235,30 @@ class ContinuousState(BaseObservable):
 
     def _evaluate_rate(self, instance: HasEmitters) -> float:
         """Evaluate the rate callable using diffing engine to track dependencies."""
-        comp_state: ComputedState = self._get_state(instance)["rate_computed"]
+        state = self._get_state(instance)
+        comp_state: ComputedState = state["rate_computed"]
 
         try:
             comp_state.evaluate()
         except AttributeError as exc:
             # The rate callable depends on an Observable that has not been assigned yet.
             # This happens when bind() runs eager recalculation during Agent.__init__.
-            # Treat this as rate unknown, fall back to the "at rest" assumption (0.0).
+            # Treat this as rate unknown, fall back to the "at rest" assumption (0.0),
+            # and watch for that Observable's first assignment so the rate and any
+            # bound Thresholds re-evaluate once it is initialized.
             if not self._is_uninitialized_observable_race(instance, exc):
                 raise
+            public_name = exc.name[1:]
+            init_observers = state.setdefault("_init_observers", {})
+            if public_name not in init_observers:
+                handler = functools.partial(
+                    _on_uninitialized_observable_changed,
+                    instance,
+                    self.public_name,
+                    public_name,
+                )
+                init_observers[public_name] = handler
+                instance.observe(public_name, ObservableSignals.CHANGED, handler)
             return 0.0
 
         return float(comp_state.value)
@@ -334,6 +348,23 @@ class ContinuousState(BaseObservable):
 def _snapshot_continuous_state(instance: Agent, name: str, message: Any = None) -> None:
     """Signal handler: snapshot the trajectory of continuous state ``name``."""
     getattr(type(instance), name)._snapshot_trajectory(instance)
+
+
+def _on_uninitialized_observable_changed(
+    instance: Agent, state_name: str, obs_name: str, message: Any = None
+) -> None:
+    """One-shot handler: re-evaluate a ContinuousState once a deferred Observable is set."""
+    descriptor = getattr(type(instance), state_name)
+    state = descriptor._get_state(instance)
+    init_observers = state.get("_init_observers")
+    if init_observers is not None:
+        handler = init_observers.pop(obs_name, None)
+        if handler is not None:
+            instance.unobserve(obs_name, ObservableSignals.CHANGED, handler)
+    comp_state = state.get("rate_computed")
+    if comp_state is not None:
+        comp_state._set_dirty()
+    descriptor._snapshot_trajectory(instance)
 
 
 def _recalculate_threshold(instance: Agent, name: str, message: Any = None) -> None:

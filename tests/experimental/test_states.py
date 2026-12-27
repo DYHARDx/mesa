@@ -1223,3 +1223,29 @@ def test_rate_applies_from_the_start_when_first_read_later():
     _Leak.level._get_state(agent)
     model.run_for(10)
     assert agent.level == pytest.approx(90)
+
+
+def test_threshold_fires_when_dependent_observable_assigned_after_state():
+    """Initializing ContinuousState + Threshold before its rate's Observable still arms the threshold."""
+
+    class LateInitMover(Agent, HasEmitters):
+        speed = Observable()
+        pos = ContinuousState(fallback_value=0.0, rate=lambda a: a.speed)
+        arrived = Threshold(pos, limit=10.0, direction="rising", callback="on_arrive")
+
+        def __init__(self, model):
+            super().__init__(model)
+            self.arrived_at = None
+            self.pos = 0.0
+            self.speed = 2.0
+
+        def on_arrive(self):
+            self.arrived_at = self.model.time
+
+    model = Model()
+    agent = LateInitMover(model)
+
+    assert LateInitMover.pos.get_rate(agent) == pytest.approx(2.0)
+    model.run_for(10)
+    assert agent.arrived_at == pytest.approx(5.0)
+    assert agent.pos == pytest.approx(20.0)
